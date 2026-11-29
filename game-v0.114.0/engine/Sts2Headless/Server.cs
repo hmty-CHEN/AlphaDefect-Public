@@ -29,6 +29,7 @@ namespace Sts2Headless;
 /// reset 带 "privileged":true 时输出特权特征（抽牌顺序、预抽的遭遇、怪物下一次抽签的推演，只给价值网络；不带时一律为 0，见 Observation.Privileged）。
 /// 整局 reset 同时带 "privileged":true 与 "future_content":true 时，战斗之外的帧另有整局预生成内容的记录（类型 17，只给价值网络，见 Observation.EmitFuture）。
 /// 整局 reset 同时带 "privileged":true 与 "oracle":true 时，战斗之外的帧另有预知记录（类型 20：近期卡牌奖励、药水、遗物袋、问号房的推算结果，只给价值网络，见 ObservationOracle.cs）。
+/// reset 带 "canonical_draw":true 时，抽牌堆未知部分里 ID 与升级次数都相同的牌按记录的公开内容（附魔、附带记录、特征）再排，帧不再随隐藏的抽牌顺序变（Observation.CanonicalDraw）。
 /// reset 带 "loop_cut":true 时开局面重复截断（RunSession.LoopCut：同一回合里同一局面第 4 次出现、敌人没有明显掉血时只给“结束回合”）。
 /// reset 带 "stall_turns":N 时开跨回合无进展判输（RunSession.StallTurns：连续 N 个玩家回合活着的敌人生命合计没有创新低、也没有敌人死亡，这场战斗判输；第二版见 RunSession.Stalled）。
 /// reset 带 "obs_format":19–23 时按这个观测格式编码（不带时按角色查表：储君 20、静默猎手 23（2026-11-10 前为 21）、铁甲战士与亡灵契约师 22、其余角色 19，见 Observation.FormatFor）。
@@ -204,6 +205,8 @@ public static class Server
                         Observation.Privileged = req.TryGetProperty("privileged", out var pv) && pv.ValueKind == JsonValueKind.True;
                         Observation.FutureContent = req.TryGetProperty("future_content", out var fc) && fc.ValueKind == JsonValueKind.True;   // 整局预生成内容，只在 privileged 时有效（决策记录 259）
                         Observation.Oracle = req.TryGetProperty("oracle", out var orc) && orc.ValueKind == JsonValueKind.True;   // 预知记录（类型 20），只在 privileged 时有效（决策记录 280）
+                        // 抽牌堆里 ID 与升级次数都相同的牌按公开内容排（Observation.CanonicalDraw，DrawTies.cs）；不带时帧同原来
+                        Observation.CanonicalDraw = req.TryGetProperty("canonical_draw", out var cdr) && cdr.ValueKind == JsonValueKind.True;
                         // 观测格式：不带时按角色查表（储君 20，静默猎手 23，铁甲战士 28，亡灵契约师 22，Fool 27，其余 19，见 Observation.FormatFor）；带 "obs_format" 时以它为准（核对用）
                         Observation.FormatOverride = req.TryGetProperty("obs_format", out var ofm) && ofm.ValueKind == JsonValueKind.Number ? ofm.GetInt32() : null;
                         // 局面重复截断（RunSession.LoopCut）：同一局面第 4 次出现、敌人没有明显掉血时只给结束回合
