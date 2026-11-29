@@ -452,7 +452,9 @@ class HeadlessSearchAdvisor:
                 w = queue.pop(0)
                 w.left = left0
                 # 推演用的帧不要候选文字（编码省一点）；局面、候选顺序与镜像相同
-                wk.send({**self._run, "labels": False, "replay": list(self._hist), "reseed": int(w.seed) & 0xFFFFFFFF, "first": int(w.cand)})
+                # rewards / keep_top 明写（同 tree_live._world_reqs）：不写时引擎取 keep_top false，rewards 看程序集旁有没有 reseed_rewards.on
+                wk.send({**self._run, "labels": False, "replay": list(self._hist), "reseed": int(w.seed) & 0xFFFFFFFF, "first": int(w.cand),
+                         "rewards": True, "keep_top": True})
                 busy[j] = w
             if not busy:
                 break
