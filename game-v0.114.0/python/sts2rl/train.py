@@ -27,7 +27,7 @@ from .actor import DECK_BINS, MODE_COMBAT, MODE_RUN, deck_bin, merge_counts, run
 from .evaluator import run_evaluator
 from .resources import start_sampler
 from .solver_pool import LabelStats
-from .config import TrainConfig
+from .config import TrainConfig, resolve_canonical_draw
 from .distill import DistillBuffer
 from .features import Ragged, collate_ragged
 from .catalog import Catalog
@@ -637,6 +637,13 @@ def main(argv=None):
     # kill（SIGTERM）时走 finally：通知采集进程退出并保存检查点
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     run_dir = Path(cfg.run_dir); run_dir.mkdir(parents=True, exist_ok=True)
+    # Before config.json is rewritten and before the actors copy cfg: fresh runs hide draw-pile tie order, continued runs keep theirs
+    cfg.canonical_draw, why = resolve_canonical_draw(cfg.canonical_draw, run_dir)
+    print(f"canonical_draw = {cfg.canonical_draw} ({why})"
+          + ("" if cfg.canonical_draw else "; frames show the true pile order of tied draw-pile copies. Set canonical_draw to true to hide it"),
+          flush=True)
+    if cfg.canonical_draw and cfg.engine != "csharp":
+        print(f"canonical_draw: engine {cfg.engine!r} does not implement this reset flag; its frames keep true pile order", flush=True)
     (run_dir / "config.json").write_text(json.dumps(cfg.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
     torch.manual_seed(cfg.seed); torch.set_num_threads(cfg.learner_threads); use_tf32()
     device = torch.device(cfg.learner_device)
