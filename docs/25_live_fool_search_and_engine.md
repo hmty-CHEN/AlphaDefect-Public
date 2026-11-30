@@ -75,7 +75,7 @@ The live policy process (`play_live.py`, not in this repository) watches a senti
 
 ### 3.2 What is here and what is not
 
-- `python/sts2rl/tree_live.py` (the live version of `run_search.py`'s whole-run search, line for line) and `python/sts2rl/headless_search.py` (the mirror, the rollout pool and the older headless PIMC) are copied unchanged from the stream machine's working tree as it ran on 2026-11-17; they were not yet committed in the working repository. They import `sts2env` and `tools/sim_pimc.py` from this branch.
+- `python/sts2rl/tree_live.py` (the live version of `run_search.py`'s whole-run search, line for line) and `python/sts2rl/headless_search.py` (the mirror, the rollout pool and the older headless PIMC) are copied unchanged from the stream machine's working tree as it ran on 2026-11-17; they were not yet committed in the working repository. One later change (2026-11-30): both now send `"rewards": true` and `"keep_top": true` on every reseed. Before, the post-combat rewards were reseeded only if a `reseed_rewards.on` file sat next to the engine DLL, so a search run from another engine directory saw the real rewards of the coming reward screen. They import `sts2env` and `tools/sim_pimc.py` from this branch.
 - Not included: the live policy driver `play_live.py`, the game bridge mod (`engine/Sts2Bridge/`), the overlay and host avatar, and the switch-over script. Without the driver and the mod the adapter does not run; the offline tools in §5 reproduce the same search on the headless engine.
 
 ## 4. The engine for v0.113.1

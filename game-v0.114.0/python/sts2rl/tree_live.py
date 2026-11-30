@@ -445,7 +445,9 @@ class TreeSearchAdvisor(H.HeadlessSearchAdvisor):
             base.setdefault(k, self.mirror_extra[k])
         hist = self._hist
         key = (self._run_no, str(self._run.get("seed")))
-        rs = {"reseed": int(w["seed"]) & 0xFFFFFFFF, "first": int(w["cand"]), "auto_single": True}
+        # 战后奖励也确定化、已知的抽牌堆顶不洗（同 run_search 与 boss_pimc._world_reqs）。两个键都明写：不写时引擎取 keep_top false，
+        # rewards 看程序集旁有没有 reseed_rewards.on（Server.ReseedRewardsOn），换个引擎目录推演就会看到真实的战后奖励
+        rs = {"reseed": int(w["seed"]) & 0xFFFFFFFF, "first": int(w["cand"]), "auto_single": True, "rewards": True, "keep_top": True}
         pre = []
         st = self.wroot[j]
         if st is None or st[0] != key or st[1] > len(hist):
