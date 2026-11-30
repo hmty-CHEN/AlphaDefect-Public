@@ -495,6 +495,8 @@ def parse(argv: list[str] | None = None):
     ap.add_argument("--c-visit", type=float, default=50.0); ap.add_argument("--c-scale", type=float, default=0.1)
     ap.add_argument("--max-depth", type=int, default=200)
     ap.add_argument("--no-reseed-rewards", action="store_true", help="推演的 reseed 不换战后奖励（复现 2026-11-17 以前带漏口的结果）")
+    ap.add_argument("--keep-top", action="store_true",
+                    help="推演的 reseed 不洗已知的抽牌堆顶（被效果放到顶部、玩家知道位置的牌；引擎 keep_top）。默认关：与已发表的搜索结果相同")
     ap.add_argument("--map-bias", default="", help="选路偏置：节点类型=加分（对数概率上），逗号分隔，如 Elite=1.0；局外适应搜索的探针（2026-11-17）")
     ap.add_argument("--req-extra", default="", help='reset 另加的键（JSON），如 \'{"obs_format": 28}\' 给格式 28 时练的检查点（同 ability_test --req-extra，2026-11-21）')
     ap.add_argument("--replays", default="", help="每局另存整局回放到这个目录（胜率小模型的带搜索数据）；默认不存")
@@ -503,8 +505,9 @@ def parse(argv: list[str] | None = None):
     a = ap.parse_args(argv)
     a.run_labels = a.labels
     a.reseed_rewards = not a.no_reseed_rewards
+    # keep_top（boss_pimc._world_reqs 照 a.keep_top 发）：原来这里写死 False，没有开关。默认仍关，开不开由使用者决定（局面复制.md 第七节）
     # tree_search / boss_pimc.Runner 要的其余参数（同 tree_search.main）
-    a.no_search = False; a.warm = True; a.worlds = "clone"; a.async_ = False; a.async_wait = 0.0; a.auto_single = True; a.keep_top = False
+    a.no_search = False; a.warm = True; a.worlds = "clone"; a.async_ = False; a.async_wait = 0.0; a.auto_single = True
     a.residual = ""; a.residual_scale = 1.0; a.temp = 0.0; a.save_frames = False; a.sims0 = 1; a.rounds = 1; a.leaf = 0
     a.ema = False; a.infer = ""; a.roll = 0; a.roll_mix = 1.0; a.oracle = False; a.value_ckpts = ""; a.labels = False; a.value_replace = False
     a.items = ""
