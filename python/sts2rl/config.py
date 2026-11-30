@@ -5,6 +5,7 @@ import argparse
 import dataclasses
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .model import ModelConfig
 
@@ -21,6 +22,24 @@ DECK_SIZE_REFS = {"DEFECT": DECK_SIZE_REF}
 
 def deck_size_ref(character: str) -> tuple:
     return DECK_SIZE_REFS.get(character, DECK_SIZE_REF)
+
+
+def resolve_canonical_draw(value: bool | None, run_dir) -> tuple[bool, str]:
+    """The reset flag "canonical_draw" for this launch, and why. An explicit true / false wins. Otherwise a fresh run (no
+    latest.pt in run_dir) gets it on, and a run that continues from a checkpoint keeps the value its config.json recorded at
+    the previous launch (off when there is no record: that checkpoint was trained on true pile order)."""
+    if value is not None:
+        return bool(value), "set in the config"
+    run_dir = Path(run_dir)
+    if not (run_dir / "latest.pt").exists():
+        return True, "fresh run"
+    try:
+        prev = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prev = {}
+    if prev.get("canonical_draw") is None:
+        return False, "continuing a checkpoint with no record of it"
+    return bool(prev["canonical_draw"]), "as recorded by this run's config.json"
 
 
 @dataclass
@@ -237,6 +256,12 @@ class TrainConfig:
     # 评测用的判输线（2026-11-07，储君决策记录第 13 条补记，用户：“调低一点，但是别太狠，到8回合吧。”训练 8、评测 20）：
     # 训练按概率出手，拖不满 20 回合，吃不到拖延的惩罚；训练调低、评测照旧。None 为与 stall_turns 相同
     eval_stall_turns: int | None = None
+    # Draw-pile ties in public content order (reset flag "canonical_draw", engine Obs/DrawTies.cs). Without it, copies of a card
+    # with the same ID and upgrade level are written in their true pile order, which a player can't see. Sent with every
+    # collection and evaluation reset (cut_flags). None = decide at launch (resolve_canonical_draw): on for a fresh run; a run
+    # that already has a checkpoint keeps what its config.json recorded, and off if it recorded nothing, so a network trained
+    # on true pile order keeps seeing the frames it was trained on. true / false force it either way
+    canonical_draw: bool | None = None
     # 超长局也要入训（2026-11-07，用户：“这种超长局也要纳入训练，就是即使版本过旧，也不能因为过旧被抛掉”）：一份轨迹（整局的一段或一场战斗）
     # 有这么多步以上时，里面的步不按 max_policy_lag 判过旧（版本差为负、即回退作废的时间线上的照旧不要）；None 为不放宽
     long_keep_steps: int | None = None
@@ -592,6 +617,7 @@ class TrainConfig:
 
     def cut_flags(self, evaluating: bool = False) -> dict:
         """reset 请求里的两个截断开关（局面重复截断、跨回合无进展判输）；evaluating 时判输线用 eval_stall_turns（没给时同 stall_turns）。
-        都关时为空，请求与原来完全相同。"""
+        都关时为空，请求与原来完全相同。Also carries "canonical_draw" when it is on (None counts as off: only train.main resolves it)."""
         st = self.eval_stall_turns if evaluating and self.eval_stall_turns is not None else self.stall_turns
-        return {**({"loop_cut": True} if self.loop_cut else {}), **({"stall_turns": int(st)} if st and st > 0 else {})}
+        return {**({"loop_cut": True} if self.loop_cut else {}), **({"stall_turns": int(st)} if st and st > 0 else {}),
+                **({"canonical_draw": True} if self.canonical_draw else {})}
